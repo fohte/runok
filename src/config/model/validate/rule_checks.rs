@@ -35,7 +35,7 @@ impl Config {
 
         if let Some(rules) = &self.rules {
             for (i, rule) in rules.iter().enumerate() {
-                let Some((_, pattern_str)) = rule.action_and_pattern() else {
+                let Some(pattern_str) = rule.matcher_pattern() else {
                     continue;
                 };
                 let parsed = match crate::rules::pattern_parser::parse_multi(pattern_str) {
@@ -78,7 +78,7 @@ impl Config {
             .unwrap_or_default();
 
         for (i, rule) in rules.iter().enumerate() {
-            let action = match rule.action_and_pattern() {
+            let action = match rule.matcher_and_pattern() {
                 Some((action, _)) => action,
                 None => {
                     errors.push(format!(
@@ -130,6 +130,7 @@ mod tests {
                 fix_suggestion: None,
                 sandbox: None,
                 tests: None,
+                extension_calls_allowed: true,
             }]),
             definitions: None,
             audit: None,
@@ -155,6 +156,7 @@ mod tests {
                 fix_suggestion: None,
                 sandbox: None,
                 tests: None,
+                extension_calls_allowed: true,
             }]),
             definitions: None,
             audit: None,
