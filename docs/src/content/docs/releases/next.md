@@ -78,7 +78,7 @@ Since `pass` is now the common outcome for a command that matches no rule, the t
 
 ## New Features
 
-### CEL extensions return JSON values (TODO(pr-link))
+### CEL extensions return JSON values ([#539](https://github.com/fohte/runok/pull/539))
 
 CEL `when` expressions can call named executors as `ext.<name>(map)` and inspect the returned JSON value. Calls run only when CEL evaluates them, and identical calls are reused within one `when` evaluation. A failed call or an evaluation error after a call makes that rule `ask`, while other matching rules continue to combine using `deny > ask > allow`.
 
