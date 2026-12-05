@@ -93,10 +93,6 @@ Within one `when` evaluation, repeated calls with the same extension name and eq
 
 Default config discovery permits extension definitions and calls only in the global configuration and its `extends`. Project-discovered extension definitions are ignored with a warning. A project rule that evaluates an `ext.*` call becomes `ask`. A file selected with `--config`, and its `extends` chain, may define extensions and call them.
 
-## Compatibility
-
-The JSON-RPC method is `call`. The earlier `validateCommand` method and rule fields `extension` / `match` are not supported. Extensions now return data, and rules choose the decision in CEL. See [Extensions Overview](/extensions/overview/) for an example.
-
 ## Related
 
 - [Extensions Overview](/extensions/overview/) -- How extension values are used in rules.
