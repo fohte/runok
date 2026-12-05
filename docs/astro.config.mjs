@@ -35,7 +35,8 @@ export default defineConfig({
           description:
             'A command allowlisting tool for AI coding agents and human developers.',
           promote: ['index*', 'getting-started*'],
-          exclude: ['v0.3/**'],
+          // The package patch is needed because llms-full.txt does not apply this exclusion itself.
+          exclude: ['v0.3', 'v0.3/**'],
         }),
       ],
       sidebar: [
