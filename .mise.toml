@@ -1,14 +1,14 @@
 [tools]
-lefthook = "2.1.14"
-"github:ast-grep/ast-grep" = "0.45.3"
+lefthook = "2.2.2"
+"github:ast-grep/ast-grep" = "0.51.3"
 
 # lefthook hooks
 actionlint = "1.7.12"
-"github:betterleaks/betterleaks" = "1.8.1"
+"github:betterleaks/betterleaks" = "1.10.1"
 node = "24.21.0"
 pinact = "4.1.1"
 "github:fohte/basefmt" = "0.1.0"
-"npm:@commitlint/cli" = "21.2.3"
+"npm:@commitlint/cli" = "21.2.4"
 "npm:prettier" = "3.9.9"
 shellcheck = "0.11.0"
 shfmt = "3.14.1"
