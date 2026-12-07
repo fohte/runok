@@ -15,6 +15,7 @@ impl Config {
     ///   (sandbox presets have interdependent fields like fs.writable and
     ///   fs.deny that must stay consistent; partial merging could create
     ///   contradictory constraints.)
+    /// - definitions.extensions: per-key override
     /// - audit: override (local wins at merge level; loader enforces
     ///   global-only by stripping audit from project/local layers)
     /// - tests: override (local wins; test definitions are not merged across layers)
@@ -69,6 +70,7 @@ impl Config {
                     vars: Self::merge_vars(b.vars, o.vars),
                     flag_groups: Self::merge_hashmaps(b.flag_groups, o.flag_groups),
                     aliases: Self::merge_hashmaps(b.aliases, o.aliases),
+                    extensions: Self::merge_hashmaps(b.extensions, o.extensions),
                     parsed_flag_groups: None,
                     parsed_pattern_vars: None,
                 };
@@ -201,6 +203,8 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    use indoc::indoc;
+
     use super::super::{
         ActionKind, FsAccessPolicy, FsPolicy, NetworkPolicy, RuleEntry, SandboxPreset, VarType,
     };
@@ -226,6 +230,7 @@ mod tests {
                 fix_suggestion: None,
                 sandbox: None,
                 tests: None,
+                extension_calls_allowed: true,
             }]),
             ..Config::default()
         };
@@ -245,6 +250,7 @@ mod tests {
                 fix_suggestion: None,
                 sandbox: None,
                 tests: None,
+                extension_calls_allowed: true,
             }]),
             ..Config::default()
         };
@@ -329,6 +335,7 @@ mod tests {
                 fix_suggestion: None,
                 sandbox: None,
                 tests: None,
+                extension_calls_allowed: true,
             }]),
             ..Config::default()
         };
@@ -342,6 +349,7 @@ mod tests {
                 fix_suggestion: None,
                 sandbox: None,
                 tests: None,
+                extension_calls_allowed: true,
             }]),
             ..Config::default()
         };
@@ -709,6 +717,41 @@ mod tests {
     }
 
     // === definitions.vars ===
+
+    #[test]
+    fn merge_definitions_extensions_override_per_key() {
+        let base = crate::config::parse_config(indoc! {"
+            definitions:
+              extensions:
+                repository_guard:
+                  executor: trusted-guard
+                audit_guard:
+                  executor: trusted-audit
+        "})
+        .unwrap();
+        let over = crate::config::parse_config(indoc! {"
+            definitions:
+              extensions:
+                repository_guard:
+                  executor: replacement-guard
+                local_guard:
+                  executor: local-guard
+        "})
+        .unwrap();
+        let expected = crate::config::parse_config(indoc! {"
+            definitions:
+              extensions:
+                repository_guard:
+                  executor: replacement-guard
+                audit_guard:
+                  executor: trusted-audit
+                local_guard:
+                  executor: local-guard
+        "})
+        .unwrap();
+
+        assert_eq!(base.merge(over), expected);
+    }
 
     #[test]
     fn merge_definitions_vars_override_per_key() {
