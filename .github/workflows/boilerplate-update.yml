@@ -87,7 +87,7 @@ jobs:
 
       - name: Run copier-update-action
         id: copier-update
-        uses: fohte/copier-update-action@f0666d5416a2bfc005318e13998e20979e1238dc # v0.1.7
+        uses: fohte/copier-update-action@bbd5861c805fbb7bc584bdf19cae61c44ddedb82 # v0.1.8
         with:
           template-repo: ${{ env.TEMPLATE_REPO }}
           target-version: ${{ github.event.inputs.target-version }}
