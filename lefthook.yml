@@ -35,7 +35,9 @@ pre-commit:
       run: mise x actionlint -- actionlint {staged_files}
 
     betterleaks:
-      run: mise x betterleaks -- betterleaks git --pre-commit --redact --staged --verbose
+      # `mise x betterleaks` does not match the `github:betterleaks/betterleaks`
+      # pin and installs the latest release instead.
+      run: mise x -- betterleaks git --pre-commit --redact --staged --verbose
 
     copier-src-path:
       glob: '.copier-answers.yml'
