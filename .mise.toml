@@ -1,6 +1,6 @@
 [tools]
 lefthook = "2.2.2"
-"github:ast-grep/ast-grep" = "0.51.3"
+"github:ast-grep/ast-grep" = "0.51.4"
 
 # lefthook hooks
 actionlint = "1.7.12"
