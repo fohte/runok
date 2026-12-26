@@ -371,10 +371,7 @@ impl From<RuleMatchInfo> for SerializableRuleMatch {
                 ActionKind::Allow => "allow".to_owned(),
                 ActionKind::Ask => "ask".to_owned(),
                 ActionKind::Deny => "deny".to_owned(),
-                ActionKind::Pass => unreachable!(
-                    "RuleMatchInfo is only built from a matched rule (deny/allow/ask); \
-                     a rule entry can never resolve to ActionKind::Pass"
-                ),
+                ActionKind::Pass => unreachable!("Pass cannot be a configured rule action"),
             },
             pattern: info.pattern,
             matched_tokens: info.matched_tokens,

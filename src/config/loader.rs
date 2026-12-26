@@ -210,6 +210,26 @@ fn strip_audit(mut config: Config, source: &str) -> Config {
     config
 }
 
+/// Ignore project extension definitions and mark project rules as untrusted.
+fn strip_project_extensions(mut config: Config, source: &str) -> Config {
+    let definitions_removed = config
+        .definitions
+        .as_mut()
+        .is_some_and(|definitions| definitions.extensions.take().is_some());
+    if let Some(rules) = &mut config.rules {
+        for rule in rules {
+            rule.extension_calls_allowed = false;
+        }
+    }
+
+    if definitions_removed {
+        eprintln!(
+            "runok warning: extension definitions in {source} are ignored (extensions can only be configured in the global config or an explicit --config file)"
+        );
+    }
+    config
+}
+
 impl ConfigLoader for DefaultConfigLoader {
     fn load(&self, source: &ConfigSource) -> Result<Config, ConfigError> {
         match source {
@@ -234,10 +254,15 @@ impl DefaultConfigLoader {
         let project_dir = self.find_project_dir(cwd);
         let (local, local_override) = match &project_dir {
             Some(dir) => (
-                Self::find_parse_and_resolve(dir, CONFIG_FILENAMES)?
-                    .map(|c| strip_audit(c, "project config")),
-                Self::find_parse_and_resolve(dir, LOCAL_OVERRIDE_FILENAMES)?
-                    .map(|c| strip_audit(c, "local override config")),
+                Self::find_parse_and_resolve(dir, CONFIG_FILENAMES)?.map(|c| {
+                    strip_project_extensions(strip_audit(c, "project config"), "project config")
+                }),
+                Self::find_parse_and_resolve(dir, LOCAL_OVERRIDE_FILENAMES)?.map(|c| {
+                    strip_project_extensions(
+                        strip_audit(c, "local override config"),
+                        "local override config",
+                    )
+                }),
             ),
             None => (None, None),
         };
@@ -600,6 +625,125 @@ mod tests {
             config.defaults.unwrap().action,
             Some(crate::config::ActionKind::Allow)
         );
+    }
+
+    #[rstest]
+    fn load_ignores_project_extension_definitions_and_marks_its_rules_untrusted(env: TestEnv) {
+        env.write_global(
+            "runok.yml",
+            indoc! {"
+                definitions:
+                  extensions:
+                    global_guard:
+                      executor: trusted-guard
+                rules:
+                  - allow: 'git push *'
+                    when: 'ext.global_guard({}).allowed'
+            "},
+        );
+        env.write_local(
+            "runok.yml",
+            indoc! {"
+                definitions:
+                  extensions:
+                    global_guard:
+                      executor: ./repository-controlled-guard
+                    project_guard:
+                      executor: ./project-guard
+                rules:
+                  - ask: 'git commit *'
+                    when: 'ext.global_guard({}).allowed'
+                  - deny: 'git push *'
+                    when: 'ext.project_guard({}).allowed'
+                  - allow: 'git status'
+            "},
+        );
+
+        let expected = crate::config::parse_config(indoc! {"
+            definitions:
+              extensions:
+                global_guard:
+                  executor: trusted-guard
+            rules:
+              - allow: 'git push *'
+                when: 'ext.global_guard({}).allowed'
+              - ask: 'git commit *'
+                when: 'ext.global_guard({}).allowed'
+              - deny: 'git push *'
+                when: 'ext.project_guard({}).allowed'
+              - allow: 'git status'
+        "})
+        .unwrap();
+        let loaded = env.load().unwrap();
+        let extension_names = loaded
+            .definitions
+            .as_ref()
+            .and_then(|definitions| definitions.extensions.as_ref())
+            .map(|extensions| extensions.keys().cloned().collect::<Vec<_>>());
+        let rule_trust = loaded.rules.as_ref().map(|rules| {
+            rules
+                .iter()
+                .map(|rule| rule.extension_calls_allowed)
+                .collect::<Vec<_>>()
+        });
+        let mut expected_rules = expected.rules.unwrap();
+        for rule in expected_rules.iter_mut().skip(1) {
+            rule.extension_calls_allowed = false;
+        }
+        let expected_rules = Some(expected_rules);
+        let actual_rules = loaded.rules;
+        let actual_definitions = loaded.definitions;
+
+        assert_eq!(
+            (
+                extension_names,
+                rule_trust,
+                actual_rules,
+                actual_definitions
+            ),
+            (
+                Some(vec!["global_guard".to_string()]),
+                Some(vec![true, false, false, false]),
+                expected_rules,
+                expected.definitions,
+            ),
+        );
+    }
+
+    #[rstest]
+    fn explicitly_selected_project_config_can_define_and_call_extensions(env: TestEnv) {
+        env.write_local(
+            "runok.yml",
+            indoc! {"
+                definitions:
+                  extensions:
+                    repo_state:
+                      executor: ./repo-state
+                rules:
+                  - deny: 'git push *'
+                    when: 'ext.repo_state({}).protected_branch'
+            "},
+        );
+
+        let config = env
+            .loader()
+            .load(&ConfigSource::Explicit {
+                path: env.cwd.join("runok.yml"),
+            })
+            .unwrap();
+
+        let expected = crate::config::parse_config(indoc! {"
+            definitions:
+              extensions:
+                repo_state:
+                  executor: ./repo-state
+            rules:
+              - deny: 'git push *'
+                when: 'ext.repo_state({}).protected_branch'
+        "})
+        .unwrap();
+
+        assert_eq!(config, expected);
     }
 
     #[rstest]

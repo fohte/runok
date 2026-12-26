@@ -27,7 +27,7 @@
       ]
     },
     "definitions": {
-      "description": "Reusable definitions for paths, sandbox presets, wrappers, and variables.",
+      "description": "Reusable definitions for paths, extensions, sandbox presets, wrappers, and variables.",
       "anyOf": [
         {
           "$ref": "#/$defs/Definitions"
@@ -100,7 +100,7 @@
           ]
         },
         {
-          "description": "No decision: the hook omits `permissionDecision` so Claude Code's own\npermission flow (the auto-mode classifier) decides instead. Writes\nnothing at all when no sandbox applies either; when a sandbox does\napply, `updatedInput` alone is still emitted so the rewritten command\nreaches that flow. Only meaningful for `defaults.action` -- a\nper-rule `deny`/`allow`/`ask` entry can never resolve to this\nvariant, since `RuleEntry` has no `pass` field.\n\nDeclared here, between `Allow` and `Ask`, so the derived `Ord` matches\n`action_priority()` in `rules/rule_engine/compound.rs` -- pass\nis a weaker decision than an explicit `ask`, but still more\nrestrictive than silently allowing.\n\nThe type-level default: matches `Defaults::resolved_action()`, which\nfalls back to `Pass` when `defaults.action` is unset.",
+          "description": "No decision: the hook omits `permissionDecision` so Claude Code's own\npermission flow (the auto-mode classifier) decides instead. Writes\nnothing at all when no sandbox applies either; when a sandbox does\napply, `updatedInput` alone is still emitted so the rewritten command\nreaches that flow.\n\nDeclared here, between `Allow` and `Ask`, so the derived `Ord` matches\n`action_priority()` in `rules/rule_engine/compound.rs` -- pass\nis a weaker decision than an explicit `ask`, but still more\nrestrictive than silently allowing.\n\n`Defaults::resolved_action()` also falls back to `Pass` when\n`defaults.action` is unset.",
           "type": "string",
           "const": "pass"
         }
@@ -178,7 +178,7 @@
       }
     },
     "Definitions": {
-      "description": "Reusable definitions for paths, sandbox presets, wrappers, variables, and flag groups.",
+      "description": "Reusable definitions for paths, extensions, sandbox presets, wrappers, variables, and flag groups.",
       "type": "object",
       "properties": {
         "aliases": {
@@ -189,6 +189,16 @@
           ],
           "additionalProperties": {
             "$ref": "#/$defs/AliasDefinition"
+          }
+        },
+        "extensions": {
+          "description": "Named external functions referenced by `ext.<name>(...)` in rule conditions.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtensionDefinition"
           }
         },
         "flag_groups": {
@@ -262,6 +272,46 @@
           ]
         }
       }
+    },
+    "ExtensionDefinition": {
+      "description": "Executor command and process settings for an extension called from CEL.",
+      "type": "object",
+      "properties": {
+        "env": {
+          "description": "Additional parent environment variable names passed to the process.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "executor": {
+          "description": "Command and arguments used to start the extension process.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Maximum time from process launch until its response is read. Defaults to five seconds.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtensionTimeout"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "executor"
+      ]
+    },
+    "ExtensionTimeout": {
+      "description": "Maximum time from process launch through reading the response (for example, '5s'). Defaults to 5s.",
+      "type": "string",
+      "default": "5s",
+      "pattern": "^[0-9]+(ms|s|m|h)$"
     },
     "FsAccessPolicy": {
       "description": "Access policy for a single operation (read or write).",
@@ -343,6 +393,14 @@
                 "string",
                 "null"
               ]
+            },
+            "extensions": {
+              "description": "Extension return values to use for this test, keyed by extension name.\nAn override is returned regardless of the call arguments.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
             }
           },
           "additionalProperties": false,
@@ -359,6 +417,14 @@
                 "string",
                 "null"
               ]
+            },
+            "extensions": {
+              "description": "Extension return values to use for this test, keyed by extension name.\nAn override is returned regardless of the call arguments.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
             }
           },
           "additionalProperties": false,
@@ -375,6 +441,14 @@
                 "string",
                 "null"
               ]
+            },
+            "extensions": {
+              "description": "Extension return values to use for this test, keyed by extension name.\nAn override is returned regardless of the call arguments.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
             }
           },
           "additionalProperties": false,
@@ -385,6 +459,14 @@
         {
           "type": "object",
           "properties": {
+            "extensions": {
+              "description": "Extension return values to use for this test, keyed by extension name.\nAn override is returned regardless of the call arguments.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": true
+            },
             "pass": {
               "description": "Command expected to fall through to `defaults.action`/`defaults.sandbox`\nbecause no rule matches it.",
               "type": [
@@ -463,7 +545,7 @@
       }
     },
     "RuleEntry": {
-      "description": "A permission rule entry. Exactly one of `deny`, `allow`, or `ask` must be set.",
+      "description": "A permission rule entry with one static action.",
       "oneOf": [
         {
           "type": "object",

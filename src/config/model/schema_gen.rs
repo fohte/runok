@@ -1,10 +1,7 @@
 #[cfg(any(feature = "config-schema", test))]
 use super::Config;
 
-/// Transform the generated `RuleEntry` schema into a `oneOf` with three variants:
-/// - `deny`: requires `deny`, forbids `allow`/`ask`/`sandbox`
-/// - `allow`: requires `allow`, forbids `deny`/`ask`
-/// - `ask`: requires `ask`, forbids `deny`/`allow`
+/// Transform the generated `RuleEntry` schema into deny/allow/ask variants.
 #[cfg(any(feature = "config-schema", test))]
 pub(super) fn rule_entry_one_of_transform(schema: &mut schemars::Schema) {
     let common_optional = ["when", "message", "fix_suggestion"];
@@ -89,6 +86,14 @@ pub(super) fn inline_test_entry_one_of_transform(schema: &mut schemars::Schema) 
             .cloned()
         {
             properties.insert(action.to_string(), prop);
+        }
+
+        if let Some(prop) = schema
+            .get("properties")
+            .and_then(|p| p.get("extensions"))
+            .cloned()
+        {
+            properties.insert("extensions".to_string(), prop);
         }
 
         serde_json::json!({
