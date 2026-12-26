@@ -35,7 +35,7 @@ semver = "=1.0.28"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde-saphyr = "=0.0.29"
 serde_json = "=1.0.157"
-sha2 = "=0.11.0"
+sha2 = "=0.11.3"
 shlex = "=2.0.1"
 similar = { version = "=3.1.1", features = ["unicode"] }
 thiserror = "=2.0.21"
