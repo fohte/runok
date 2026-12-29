@@ -14,34 +14,34 @@ keywords = ["llm", "sandbox", "security", "cli", "permissions"]
 categories = ["command-line-utilities", "development-tools"]
 
 [target.'cfg(unix)'.dependencies]
-libc = "=0.2.186"
+libc = "=0.2.192"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-glob = "=0.3.3"
-landlock = "=0.4.5"
+glob = "=0.3.4"
+landlock = "=0.4.8"
 seccompiler = "=0.5.0"
 
 [dependencies]
-anyhow = "=1.0.103"
-chrono = { version = "=0.4.45", features = ["clock", "serde"] }
+anyhow = "=1.0.105"
+chrono = { version = "=0.4.46", features = ["clock", "serde"] }
 cel-interpreter = "=0.10.0"
-clap = { version = "=4.6.1", features = ["derive"] }
+clap = { version = "=4.6.10", features = ["derive"] }
 owo-colors = { version = "=4.3.0", features = ["supports-colors"] }
 terminal_size = "=0.4.4"
 fs2 = "=0.4.3"
-dialoguer = "=0.12.0"
+dialoguer = "=0.12.1"
 schemars = { version = "=1.2.1", optional = true }
 semver = "=1.0.28"
-serde = { version = "=1.0.228", features = ["derive"] }
-serde-saphyr = "=0.0.28"
-serde_json = "=1.0.150"
-sha2 = "=0.11.0"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde-saphyr = "=0.0.29"
+serde_json = "=1.0.157"
+sha2 = "=0.11.3"
 shlex = "=2.0.1"
 similar = { version = "=3.1.1", features = ["unicode"] }
 thiserror = "=2.0.21"
 tree-sitter = "=0.26.10"
 tree-sitter-bash = "=0.25.1"
-yaml_serde = "=0.10.4"
+yaml_serde = "=0.10.7"
 yamlpath = "=1.27.0"
 yamlpatch = "=1.26.1"
 
@@ -59,7 +59,7 @@ indoc = "=2.0.7"
 predicates = "=3.1.4"
 regex = "=1.12.4"
 proptest = "=1.11.0"
-rstest = "=0.26.1"
+rstest = "=0.28.0"
 tempfile = "=3.27.0"
 
 [lints.clippy]

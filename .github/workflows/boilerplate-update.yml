@@ -87,7 +87,7 @@ jobs:
 
       - name: Run copier-update-action
         id: copier-update
-        uses: fohte/copier-update-action@67c40aba9180be12f8ddde7912a7284cecc0f4c8 # v0.1.6
+        uses: fohte/copier-update-action@bbd5861c805fbb7bc584bdf19cae61c44ddedb82 # v0.1.8
         with:
           template-repo: ${{ env.TEMPLATE_REPO }}
           target-version: ${{ github.event.inputs.target-version }}
@@ -155,7 +155,7 @@ jobs:
         continue-on-error: true
         uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
-          version: 2026.9.14
+          version: 2026.12.15
 
       - name: Sync pnpm lockfiles
         if: steps.can-sync-lockfiles.outputs.value == 'true' && hashFiles('**/pnpm-lock.yaml') != ''
