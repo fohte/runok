@@ -173,8 +173,8 @@ importers:
         specifier: 6.4.8
         version: 6.4.8(@types/node@24.13.0)(rollup@4.61.1)(supports-color@10.2.2)(yaml@2.9.0)
       sharp:
-        specifier: 0.34.5
-        version: 0.34.5
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@24.13.0)
       starlight-links-validator:
         specifier: 0.24.0
         version: 0.24.0(@astrojs/starlight@0.39.3(astro@6.4.8(@types/node@24.13.0)(rollup@4.61.1)(supports-color@10.2.2)(yaml@2.9.0))(supports-color@10.2.2))(astro@6.4.8(@types/node@24.13.0)(rollup@4.61.1)(supports-color@10.2.2)(yaml@2.9.0))(supports-color@10.2.2)
@@ -5224,6 +5224,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.34.5
       '@img/sharp-win32-ia32': 0.34.5
       '@img/sharp-win32-x64': 0.34.5
+    optional: true
 
   sharp@0.35.5(@types/node@24.13.0):
     dependencies:
