@@ -35,9 +35,10 @@ pre-commit:
       run: mise x actionlint -- actionlint {staged_files}
 
     betterleaks:
-      # `mise x betterleaks` does not match the `github:betterleaks/betterleaks`
-      # pin and installs the latest release instead.
-      run: mise x -- betterleaks git --pre-commit --redact --staged --verbose
+      # `mise x betterleaks` ignores the `github:` pin and installs the latest release.
+      # pipefail: a failing `git diff` must not pass as an empty one.
+      # --analyze/--validate=false: never send found secrets out.
+      run: mise x -- bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact --analyze=false --validate=false'
 
     copier-src-path:
       glob: '.copier-answers.yml'
