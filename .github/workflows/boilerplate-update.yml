@@ -185,7 +185,7 @@ jobs:
           while IFS= read -r -d '' lockfile; do
             dir=$(dirname "$lockfile")
             echo "Updating ${lockfile}"
-            (cd "$dir" && rustup show && cargo generate-lockfile)
+            (cd "$dir" && rustup show && cargo update --workspace)
           done < <(find . -name Cargo.lock -not -path '*/target/*' -not -path '*/.git/*' -print0)
 
       - name: Create branch
@@ -217,7 +217,7 @@ jobs:
           # body below should describe it as such instead.
           if [ "${BACKFILL_NEEDED}" = "true" ] &&
             [ "${has_changes}" = "true" ] &&
-            ! git diff --cached --name-only | grep -qvE '^(\.copier-answers\.yml|\.github/chainguard/.*\.sts\.yaml)$'; then
+            ! grep -qvE '^(\.copier-answers\.yml|\.github/chainguard/.*\.sts\.yaml)$' < <(git diff --cached --name-only); then
             echo "is-backfill-only=true" >> "$GITHUB_OUTPUT"
           else
             echo "is-backfill-only=false" >> "$GITHUB_OUTPUT"
@@ -353,7 +353,7 @@ jobs:
             if [ "${HAS_LOCKFILES}" = "true" ]; then
               body="${body}
           >
-          > Lockfiles were not synced because conflicts remain. Resolve the conflicts above, then sync lockfiles manually (e.g. \`pnpm install\`, \`cargo generate-lockfile\`)."
+          > Lockfiles were not synced because conflicts remain. Resolve the conflicts above, then sync lockfiles manually (e.g. \`pnpm install\`, \`cargo update --workspace\`)."
             fi
           elif [ "${LOCKFILE_SYNC_FAILED}" = "true" ]; then
             needs_review=true
@@ -362,7 +362,7 @@ jobs:
           > [!WARNING]
           > Manual review required. Lockfile sync failed; see the [workflow run](${RUN_URL}) for the error.
           >
-          > Lockfiles may be stale. Resolve the underlying issue, then sync lockfiles manually (e.g. \`pnpm install\`, \`cargo generate-lockfile\`)."
+          > Lockfiles may be stale. Resolve the underlying issue, then sync lockfiles manually (e.g. \`pnpm install\`, \`cargo update --workspace\`)."
           fi
 
           body="${body}
@@ -466,10 +466,10 @@ jobs:
             gh pr merge --disable-auto "${pr_url}" || true
           elif OUTPUT=$(gh pr merge --auto --squash "${pr_url}" 2>&1); then
             echo "$OUTPUT"
-          elif echo "$OUTPUT" | grep -q "clean status"; then
+          elif grep -q "clean status" <<<"$OUTPUT"; then
             echo "$OUTPUT"
             gh pr merge --squash "${pr_url}" || echo "Direct merge failed. Leaving PR open."
-          elif echo "$OUTPUT" | grep -q "auto-merge is not enabled"; then
+          elif grep -q "auto-merge is not enabled" <<<"$OUTPUT"; then
             echo "$OUTPUT"
             gh pr merge --squash "${pr_url}" || echo "Direct merge failed (likely due to pending checks). Leaving PR open."
           else
