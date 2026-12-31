@@ -203,11 +203,7 @@ fn rewrite_entry_command(
         return changed;
     }
 
-    if entry.get("hooks").is_none() && try_set_command(entry, old_command, new_command) {
-        return true;
-    }
-
-    false
+    entry.get("hooks").is_none() && try_set_command(entry, old_command, new_command)
 }
 
 /// Rewrite [`LEGACY_HOOK_COMMAND`] entries to [`HOOK_COMMAND`] within
