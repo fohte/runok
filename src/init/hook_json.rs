@@ -15,12 +15,7 @@ pub fn entry_has_runok_hook(entry: &serde_json::Value, command: &str) -> bool {
         return true;
     }
     // Legacy format: {"type": "command", "command": "runok check ..."} (top-level command)
-    if entry.get("command").and_then(|c| c.as_str()) == Some(command)
-        && entry.get("hooks").is_none()
-    {
-        return true;
-    }
-    false
+    entry.get("command").and_then(|c| c.as_str()) == Some(command) && entry.get("hooks").is_none()
 }
 
 #[cfg(test)]

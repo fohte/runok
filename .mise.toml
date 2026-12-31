@@ -4,13 +4,13 @@ lefthook = "2.3.3"
 
 # lefthook hooks
 actionlint = "1.7.12"
-"github:betterleaks/betterleaks" = "1.10.1"
+"github:betterleaks/betterleaks" = "2.0.3"
 node = "24.24.0"
 pinact = "4.1.1"
 "github:fohte/basefmt" = "0.1.0"
-"npm:@commitlint/cli" = "21.2.4"
+"npm:@commitlint/cli" = "21.3.0"
 "npm:prettier" = "3.10.3"
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 shfmt = "3.15.0"
 
 [env]
