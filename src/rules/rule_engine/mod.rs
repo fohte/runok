@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::config::{ActionKind, Config, MergedSandboxPolicy};
+use crate::exec::extension_runner::{ExtensionRunner, ProcessExtensionRunner};
 use crate::rules::RuleError;
 use crate::rules::command_parser::{
     FunctionCallInfo, PipeInfo, RedirectInfo, extract_commands_with_metadata,
@@ -26,14 +27,18 @@ pub use compound::{default_action, evaluate_compound};
 use dispatch::evaluate_command_inner;
 use require_command_in_path::command_contains_source_like;
 
-/// Context for rule evaluation, providing environment variables and
-/// working directory for `when` clause evaluation.
+/// Context for rule evaluation, providing environment variables, working
+/// directory, and runtime options for rule evaluation.
 pub struct EvalContext {
     pub env: HashMap<String, String>,
     pub cwd: PathBuf,
     /// PATH-dependent command lookup, injected so tests can substitute a
     /// deterministic stub instead of depending on the host's `$PATH`.
     pub resolver: Arc<dyn CommandResolver>,
+    /// Runner used by CEL extension functions.
+    pub extension_runner: Arc<dyn ExtensionRunner>,
+    /// Whether extension failures should include diagnostic details.
+    pub verbose: bool,
 }
 
 /// Shell metadata inherited by a command during recursive rule evaluation.
@@ -50,6 +55,8 @@ impl EvalContext {
             env: std::env::vars().collect(),
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             resolver: Arc::new(ProcessCommandResolver::new()),
+            extension_runner: Arc::new(ProcessExtensionRunner),
+            verbose: false,
         }
     }
 }
@@ -266,6 +273,8 @@ mod test_support {
             env: HashMap::new(),
             cwd: PathBuf::from("/tmp"),
             resolver: Arc::new(StubCommandResolver),
+            extension_runner: Arc::new(crate::exec::extension_runner::ProcessExtensionRunner),
+            verbose: false,
         }
     }
 
@@ -286,6 +295,7 @@ mod test_support {
             fix_suggestion: None,
             sandbox: None,
             tests: None,
+            extension_calls_allowed: true,
         }
     }
 
@@ -299,6 +309,7 @@ mod test_support {
             fix_suggestion: None,
             sandbox: None,
             tests: None,
+            extension_calls_allowed: true,
         }
     }
 
@@ -312,6 +323,7 @@ mod test_support {
             fix_suggestion: None,
             sandbox: None,
             tests: None,
+            extension_calls_allowed: true,
         }
     }
 }

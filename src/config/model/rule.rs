@@ -1,6 +1,7 @@
 #[cfg(any(feature = "config-schema", test))]
 use schemars::JsonSchema;
 use serde::Deserialize;
+use std::collections::HashMap;
 
 /// Definition of a single alias entry. Accepts either a single pattern
 /// string or a list of pattern strings in YAML.
@@ -52,24 +53,26 @@ pub enum ActionKind {
     /// permission flow (the auto-mode classifier) decides instead. Writes
     /// nothing at all when no sandbox applies either; when a sandbox does
     /// apply, `updatedInput` alone is still emitted so the rewritten command
-    /// reaches that flow. Only meaningful for `defaults.action` -- a
-    /// per-rule `deny`/`allow`/`ask` entry can never resolve to this
-    /// variant, since `RuleEntry` has no `pass` field.
+    /// reaches that flow.
     ///
     /// Declared here, between `Allow` and `Ask`, so the derived `Ord` matches
     /// `action_priority()` in `rules/rule_engine/compound.rs` -- pass
     /// is a weaker decision than an explicit `ask`, but still more
     /// restrictive than silently allowing.
     ///
-    /// The type-level default: matches `Defaults::resolved_action()`, which
-    /// falls back to `Pass` when `defaults.action` is unset.
+    /// `Defaults::resolved_action()` also falls back to `Pass` when
+    /// `defaults.action` is unset.
     #[default]
     Pass,
     Ask,
     Deny,
 }
 
-/// A permission rule entry. Exactly one of `deny`, `allow`, or `ask` must be set.
+fn extension_calls_allowed_by_default() -> bool {
+    true
+}
+
+/// A permission rule entry with one static action.
 #[derive(Debug, Deserialize, Clone, PartialEq)]
 #[cfg_attr(any(feature = "config-schema", test), derive(JsonSchema))]
 #[cfg_attr(any(feature = "config-schema", test), schemars(transform = super::schema_gen::rule_entry_one_of_transform))]
@@ -90,6 +93,11 @@ pub struct RuleEntry {
     pub sandbox: Option<String>,
     /// Inline test cases for this rule.
     pub tests: Option<Vec<InlineTestEntry>>,
+    /// Whether extension calls in `when` are allowed for this rule's source.
+    #[serde(skip, default = "extension_calls_allowed_by_default")]
+    #[cfg_attr(any(feature = "config-schema", test), schemars(skip))]
+    #[doc(hidden)]
+    pub extension_calls_allowed: bool,
 }
 
 impl RuleEntry {
@@ -101,6 +109,19 @@ impl RuleEntry {
             (None, Some(pattern), None) => Some((ActionKind::Allow, pattern)),
             (None, None, Some(pattern)) => Some((ActionKind::Ask, pattern)),
             _ => None,
+        }
+    }
+
+    /// Return the action and command pattern when exactly one action is configured.
+    pub(crate) fn matcher_and_pattern(&self) -> Option<(ActionKind, &str)> {
+        self.action_and_pattern()
+    }
+
+    /// Return the pattern used by a configured rule matcher.
+    pub(crate) fn matcher_pattern(&self) -> Option<&str> {
+        match self.matcher_and_pattern() {
+            Some((_, pattern)) => Some(pattern),
+            None => None,
         }
     }
 }
@@ -121,6 +142,9 @@ pub struct InlineTestEntry {
     /// Command expected to fall through to `defaults.action`/`defaults.sandbox`
     /// because no rule matches it.
     pub pass: Option<String>,
+    /// Extension return values to use for this test, keyed by extension name.
+    /// An override is returned regardless of the call arguments.
+    pub extensions: Option<HashMap<String, serde_json::Value>>,
 }
 
 /// Top-level test section for cross-rule tests and test-only extends.
@@ -199,6 +223,7 @@ mod tests {
             fix_suggestion: None,
             sandbox: None,
             tests: None,
+            extension_calls_allowed: true,
         };
         assert!(rule.action_and_pattern().is_none());
     }
@@ -214,6 +239,7 @@ mod tests {
             fix_suggestion: None,
             sandbox: None,
             tests: None,
+            extension_calls_allowed: true,
         };
         assert!(rule.action_and_pattern().is_none());
     }
@@ -229,6 +255,7 @@ mod tests {
             fix_suggestion: None,
             sandbox: None,
             tests: None,
+            extension_calls_allowed: true,
         };
         assert!(rule.action_and_pattern().is_none());
     }

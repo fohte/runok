@@ -9,7 +9,9 @@ mod schema_gen;
 mod validate;
 
 pub use audit_config::{AuditConfig, RotationConfig};
-pub use definitions::{Definitions, VarDefinition, VarType, VarValue};
+pub use definitions::{
+    Definitions, ExtensionDefinition, ExtensionTimeout, VarDefinition, VarType, VarValue,
+};
 pub use experimental_config::{ExperimentalConfig, RequireCommandInPathConfig};
 pub use parse::{ParsedConfig, parse_config, parse_config_with_warnings};
 pub use rule::{ActionKind, AliasDefinition, Defaults, InlineTestEntry, RuleEntry, TestSection};
@@ -37,7 +39,7 @@ pub struct Config {
     pub defaults: Option<Defaults>,
     /// Ordered list of permission rules evaluated against each command.
     pub rules: Option<Vec<RuleEntry>>,
-    /// Reusable definitions for paths, sandbox presets, wrappers, and variables.
+    /// Reusable definitions for paths, extensions, sandbox presets, wrappers, and variables.
     pub definitions: Option<Definitions>,
     /// Audit log settings.
     pub audit: Option<AuditConfig>,

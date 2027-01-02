@@ -114,7 +114,7 @@ defaults:
 
 ### `rules`
 
-Ordered list of permission rules evaluated top-to-bottom against each command. The first matching rule wins. See [Rule Evaluation](/rule-evaluation/overview/) for how rules are matched and prioritized.
+Ordered list of permission rules evaluated against each command. All matching rules are combined by precedence: `deny` over `ask` over `allow`. See [Rule Evaluation](/rule-evaluation/overview/) for details.
 
 **Type:** `list[RuleEntry]`\
 **Default:** `[]`\
@@ -131,7 +131,7 @@ rules:
 
 #### Rule Entry
 
-Each rule entry must have exactly one of `deny`, `allow`, or `ask` set.
+Each rule entry must have exactly one of `deny`, `allow`, or `ask`.
 
 ##### `deny` / `allow` / `ask`
 
@@ -163,9 +163,24 @@ CEL (Common Expression Language) expression that must evaluate to `true` for thi
   when: "env.CI == 'true'"
 ```
 
+```yaml title="runok.yml"
+definitions:
+  extensions:
+    repo_state:
+      executor: ./checks/repo_state
+
+rules:
+  - deny: 'git push * *'
+    when: "ext.repo_state({'remote': args[1], 'branch': args[2]}).protected_branch"
+```
+
+`ext.<name>(map)` calls the extension named in `definitions.extensions`. The map argument may be omitted, in which case runok sends `{}`. Extensions return arbitrary JSON values for CEL to inspect. See [Extensions](/extensions/overview/) for call behavior and the [Protocol Reference](/extensions/protocol/) for the JSON-RPC format.
+
 :::tip
-`when` expressions work on parsed tokens (flags, args, environment variables). For validation that requires deeper argument parsing -- such as inspecting a GraphQL query string or parsing a URL -- use an [extension](/extensions/overview/) instead.
+`when` expressions work on parsed tokens (flags, args, environment variables). For validation that requires external information or domain-specific parsing, call an [extension](/extensions/overview/) from `when` and pass the required values explicitly.
 :::
+
+When an extension call fails, or the `when` expression errors after calling an extension, that rule asks for confirmation. Other matching rules continue to run and combine using `deny > ask > allow`. A `when` error without an extension call continues to stop evaluation.
 
 ##### `message`
 
@@ -218,9 +233,20 @@ Inline test cases for this rule. Each entry specifies the expected decision and 
     - ask: 'git status --short'
 ```
 
+Each test entry may include `extensions`, a map of extension names to JSON return values. The override is used regardless of call arguments and avoids starting the process for that extension in that test.
+
+```yaml
+- deny: 'git push *'
+  when: "ext.repo_state({'branch': args[2]}).protected_branch"
+  tests:
+    - deny: 'git push origin release'
+      extensions:
+        repo_state: { protected_branch: true }
+```
+
 ### `definitions`
 
-Reusable definitions for paths, variables, sandbox presets, and wrappers.
+Reusable definitions for paths, extension executors, variables, sandbox presets, and wrappers.
 
 **Type:** `object`\
 **Default:** `{}`\
@@ -256,6 +282,34 @@ definitions:
 :::note
 Path definitions must contain concrete paths. `<path:name>` references inside `definitions.paths` values are not allowed.
 :::
+
+#### `definitions.extensions`
+
+Named extension executors that CEL `when` expressions can call as `ext.<name>(map)`. Each executor is a command string split with shell-style quoting; runok starts a new process for each call.
+
+**Type:** `map[str, ExtensionDefinition]`\
+**Default:** `{}`
+
+```yaml title="runok.yml"
+definitions:
+  extensions:
+    repo_state:
+      executor: ./checks/repo_state
+      timeout: 8s
+      env: [REPO_API_TOKEN]
+```
+
+| Field      | Type            | Default  | Description                                                                                         |
+| ---------- | --------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `executor` | `str`           | Required | Program and arguments to start.                                                                     |
+| `timeout`  | duration string | `5s`     | Maximum time from process start until runok reads the response. Supports `ms`, `s`, `m`, and `h`.   |
+| `env`      | `list[str]`     | `[]`     | Additional environment variable names passed to the process. `PATH` and `HOME` are always included. |
+
+A leading `~` in the executable path expands to `$HOME`. Relative executable paths resolve from runok's current working directory. Extension names must be CEL identifiers and cannot conflict with built-in function names. See [Extensions](/extensions/overview/) for call behavior and response handling.
+
+Because extensions start external processes, default discovery accepts extension definitions and calls only from the global config and its `extends`. Project-discovered extension definitions are ignored with a warning, and project rules that call extensions ask for confirmation. A file selected explicitly with `--config` and its `extends` may configure and call extensions.
+
+See [Extensions](/extensions/overview/) and the [protocol reference](/extensions/protocol/) for request and response details.
 
 #### `definitions.sandbox`
 
@@ -536,7 +590,7 @@ Additional configuration files to merge only during test execution. These files 
 
 #### `tests.cases`
 
-Test cases to evaluate. Each entry specifies the expected decision (`allow`, `ask`, `deny`, or `pass`) and the command to evaluate.
+Test cases to evaluate. Each entry specifies the expected decision (`allow`, `ask`, `deny`, or `pass`) and the command to evaluate. A case may include an `extensions` map with JSON return values to use for that test.
 
 **Type:** `list[TestEntry]`\
 **Default:** `[]`

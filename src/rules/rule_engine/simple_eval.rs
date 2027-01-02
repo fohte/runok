@@ -1,8 +1,9 @@
-use crate::config::{ActionKind, Config, Definitions, RuleEntry};
+use crate::config::{ActionKind, Config, Definitions};
 use crate::rules::RuleError;
 use crate::rules::alias_expander::expand_rule_pattern;
 use crate::rules::command_parser::{FunctionCallInfo, PipeInfo, RedirectInfo, parse_command};
-use crate::rules::expr_evaluator::evaluate;
+use crate::rules::expr_evaluator::evaluate_with_extensions;
+use crate::rules::extension_functions::{ExtensionExecutionContext, extension_error_message};
 use crate::rules::pattern_matcher::matches_with_captures;
 use crate::rules::pattern_parser::parse_multi;
 
@@ -78,6 +79,9 @@ pub(super) fn evaluate_simple_command(
 
     let default_definitions = Definitions::default();
     let definitions = config.definitions.as_ref().unwrap_or(&default_definitions);
+    let extension_definitions =
+        std::sync::Arc::new(definitions.extensions.clone().unwrap_or_default());
+    let extension_parent_env = std::sync::Arc::new(context.env.clone());
 
     let mut matched: Vec<MatchedRule> = Vec::new();
     let mut match_infos: Vec<RuleMatchInfo> = Vec::new();
@@ -104,6 +108,7 @@ pub(super) fn evaluate_simple_command(
                     continue;
                 };
 
+                let mut extension_error = None;
                 if let Some(when_expr) = &rule.when {
                     let expr_context = build_expr_context(
                         &parsed_command,
@@ -114,12 +119,42 @@ pub(super) fn evaluate_simple_command(
                         &match_captures,
                         shell_context,
                     );
-                    match evaluate(when_expr, &expr_context) {
+                    let evaluation = evaluate_with_extensions(
+                        when_expr,
+                        &expr_context,
+                        ExtensionExecutionContext {
+                            definitions: std::sync::Arc::clone(&extension_definitions),
+                            runner: std::sync::Arc::clone(&context.extension_runner),
+                            parent_env: std::sync::Arc::clone(&extension_parent_env),
+                            cwd: context.cwd.clone(),
+                            calls_allowed: rule.extension_calls_allowed,
+                            verbose: context.verbose,
+                        },
+                    );
+                    match evaluation.result {
                         Ok(true) => {}
                         Ok(false) => continue,
-                        Err(e) => return Err(e.into()),
+                        Err(error) if !evaluation.calls.names.is_empty() => {
+                            extension_error = Some(extension_error_message(
+                                &evaluation.calls,
+                                &error.to_string(),
+                            ));
+                        }
+                        Err(error) => return Err(error.into()),
                     }
                 }
+
+                let message = extension_error.map(|extension_error| match &rule.message {
+                    Some(rule_message) => format!("{extension_error}. {rule_message}"),
+                    None => extension_error,
+                });
+                let action_kind = if message.is_some() {
+                    ActionKind::Ask
+                } else {
+                    action_kind
+                };
+                let message = message.or_else(|| rule.message.clone());
+                let fix_suggestion = rule.fix_suggestion.clone();
 
                 match_infos.push(RuleMatchInfo {
                     action_kind,
@@ -129,7 +164,9 @@ pub(super) fn evaluate_simple_command(
 
                 matched.push(MatchedRule {
                     action_kind,
-                    rule,
+                    message,
+                    fix_suggestion,
+                    sandbox_preset: rule.sandbox.clone(),
                     pattern_str: pattern_str.to_string(),
                     alias_chain: expansion.chain.clone(),
                 });
@@ -173,23 +210,20 @@ pub(super) fn evaluate_simple_command(
 
         let action = match most_restrictive.action_kind {
             ActionKind::Deny => Action::Deny(DenyResponse {
-                message: most_restrictive.rule.message.clone(),
-                fix_suggestion: most_restrictive.rule.fix_suggestion.clone(),
+                message: most_restrictive.message.clone(),
+                fix_suggestion: most_restrictive.fix_suggestion.clone(),
                 matched_rule: most_restrictive.pattern_str.clone(),
             }),
             ActionKind::Ask => Action::Ask(AskResponse {
-                message: most_restrictive.rule.message.clone(),
-                fix_suggestion: most_restrictive.rule.fix_suggestion.clone(),
+                message: most_restrictive.message.clone(),
+                fix_suggestion: most_restrictive.fix_suggestion.clone(),
                 matched_rule: most_restrictive.pattern_str.clone(),
             }),
             ActionKind::Allow => Action::Allow,
-            ActionKind::Pass => unreachable!(
-                "RuleEntry has no `pass` field (only deny/allow/ask); \
-                 action_and_pattern() can never return ActionKind::Pass"
-            ),
+            ActionKind::Pass => unreachable!("Pass cannot be a configured rule action"),
         };
 
-        let sandbox_preset = most_restrictive.rule.sandbox.clone();
+        let sandbox_preset = most_restrictive.sandbox_preset.clone();
         let alias_chain = most_restrictive.alias_chain.clone();
 
         Some(EvalResult {
@@ -210,9 +244,11 @@ pub(super) fn evaluate_simple_command(
     Ok(merged)
 }
 
-struct MatchedRule<'a> {
+struct MatchedRule {
     action_kind: ActionKind,
-    rule: &'a RuleEntry,
+    message: Option<String>,
+    fix_suggestion: Option<String>,
+    sandbox_preset: Option<String>,
     pattern_str: String,
     alias_chain: Vec<String>,
 }
@@ -589,6 +625,7 @@ mod tests {
             fix_suggestion: None,
             sandbox: None,
             tests: None,
+            extension_calls_allowed: true,
         };
         let config = make_config(vec![invalid_rule, allow_rule("git status")]);
         let result = evaluate_command(&config, "git status", &empty_context).unwrap();

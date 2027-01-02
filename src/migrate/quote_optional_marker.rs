@@ -70,7 +70,7 @@ fn migrate_quote_optional_marker(content: &str) -> Result<Option<String>, Migrat
 }
 
 /// Walk every pattern-syntax-bearing field reachable from a parsed `Config`
-/// (`rules[].{allow,deny,ask}`, `definitions.wrappers`,
+/// (`rules[].{allow,deny,ask,match}`, `definitions.wrappers`,
 /// `definitions.flag_groups.*`, `definitions.aliases.*`, and
 /// `definitions.vars.*.values` for pattern-typed values) and build a
 /// `Replace` patch for each one that contains a bare `?`. Inline
@@ -88,10 +88,7 @@ fn collect_patches(config: &Config) -> Vec<Patch<'_>> {
             ActionKind::Allow => "allow",
             ActionKind::Deny => "deny",
             ActionKind::Ask => "ask",
-            ActionKind::Pass => unreachable!(
-                "action_and_pattern() reads a rule's deny/allow/ask field; \
-                 a rule entry can never resolve to ActionKind::Pass"
-            ),
+            ActionKind::Pass => unreachable!("rule actions cannot use ActionKind::Pass"),
         };
         push_patch(&mut patches, route!("rules", i, key), pattern);
     }
@@ -241,6 +238,18 @@ mod tests {
               - deny: cmd --mode \\?
               - ask: cmd2 --mode \\?
         "},
+    )]
+    #[case::extension_call_in_when(
+        indoc! {r#"
+            rules:
+              - deny: git push ?
+                when: 'ext.repo_state({"branch": args[0]}).branch == "?"'
+        "#},
+        indoc! {r#"
+            rules:
+              - deny: git push \?
+                when: 'ext.repo_state({"branch": args[0]}).branch == "?"'
+        "#},
     )]
     #[case::multiple_bare_markers_in_one_pattern(
         indoc! {"

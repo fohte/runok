@@ -87,6 +87,7 @@ impl Config {
         self.validate_fs_read_allow(&mut errors);
         self.validate_definitions_paths_refs(&mut errors);
         self.validate_definitions_vars(&mut errors);
+        self.validate_extension_definitions(&mut errors);
         self.validate_flag_groups(&mut errors);
         self.validate_rule_pattern_refs(&mut errors);
         self.validate_experimental(&mut errors);
@@ -162,6 +163,7 @@ mod tests {
                     fix_suggestion: None,
                     sandbox: None,
                     tests: None,
+                    extension_calls_allowed: true,
                 },
                 // Valid rule (should not appear in errors)
                 RuleEntry {
@@ -173,6 +175,7 @@ mod tests {
                     fix_suggestion: None,
                     sandbox: None,
                     tests: None,
+                    extension_calls_allowed: true,
                 },
                 // Error 2: deny with sandbox
                 RuleEntry {
@@ -184,6 +187,7 @@ mod tests {
                     fix_suggestion: None,
                     sandbox: Some("restricted".to_string()),
                     tests: None,
+                    extension_calls_allowed: true,
                 },
                 // Error 3: undefined sandbox
                 RuleEntry {
@@ -195,6 +199,7 @@ mod tests {
                     fix_suggestion: None,
                     sandbox: Some("nonexistent".to_string()),
                     tests: None,
+                    extension_calls_allowed: true,
                 },
             ]),
             definitions: None,
